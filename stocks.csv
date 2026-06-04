@@ -1,0 +1,11 @@
+name,ticker,cost,expected_return,risk_score,sector
+Apple Inc,AAPL,180,12.5,4,Tech
+Microsoft Corp,MSFT,165,11.8,3,Tech
+NVIDIA Corp,NVDA,220,18.2,8,Tech
+Johnson & Johnson,JNJ,145,7.5,2,Healthcare
+UnitedHealth Group,UNH,195,9.2,4,Healthcare
+JPMorgan Chase,JPM,125,8.8,5,Finance
+Goldman Sachs,GS,175,10.5,7,Finance
+Exxon Mobil,XOM,110,6.5,6,Energy
+Chevron Corp,CVX,130,7.2,5,Energy
+Tesla Inc,TSLA,250,22.0,9,Tech

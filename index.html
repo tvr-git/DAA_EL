@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PortfolioDP — Investment Optimizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #0a0f1e;
+      --bg-card: #111827;
+      --blue: #3b82f6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --glass: rgba(17, 24, 39, 0.65);
+      --border: rgba(59, 130, 246, 0.2);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-deep);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    #particles {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: radial-gradient(ellipse 80% 60% at 20% 10%, rgba(59,130,246,0.15), transparent),
+                  radial-gradient(ellipse 60% 50% at 80% 80%, rgba(16,185,129,0.1), transparent);
+    }
+    .particle {
+      position: absolute; border-radius: 50%;
+      background: rgba(59, 130, 246, 0.4);
+      animation: float 12s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0) translateX(0); opacity: 0.3; }
+      50% { transform: translateY(-30px) translateX(15px); opacity: 0.7; }
+    }
+    .wrap { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 1.25rem 4rem; }
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+    .hero { text-align: center; padding: 4rem 1rem 3rem; }
+    .hero h1 {
+      font-size: clamp(2.5rem, 6vw, 4rem);
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--blue), var(--emerald), var(--amber));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; letter-spacing: -0.03em;
+    }
+    .hero .sub { color: var(--muted); font-size: 1.1rem; margin-top: 0.5rem; }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 2rem; justify-content: center;
+      margin-top: 2.5rem; padding: 1.5rem 2rem;
+    }
+    .control-group { text-align: left; min-width: 220px; }
+    .control-group label {
+      display: flex; justify-content: space-between;
+      font-size: 0.85rem; color: var(--muted); margin-bottom: 0.5rem;
+    }
+    .control-group .val { color: var(--blue); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--blue); height: 6px; }
+    section { margin-top: 3rem; }
+    section h2 {
+      font-size: 1.35rem; font-weight: 700; margin-bottom: 1.25rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    section h2::before {
+      content: ''; width: 4px; height: 1.2em;
+      background: linear-gradient(var(--blue), var(--emerald)); border-radius: 2px;
+    }
+    /* Sector filter */
+    .sector-filter {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+      margin-bottom: 1rem; padding: 1rem 1.25rem;
+    }
+    .sector-filter span { font-size: 0.85rem; color: var(--muted); margin-right: 0.5rem; }
+    .sector-btn {
+      background: transparent; border: 1px solid rgba(59,130,246,0.3);
+      color: var(--muted); padding: 0.4rem 0.9rem; border-radius: 20px;
+      font-family: inherit; font-size: 0.8rem; font-weight: 500; cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .sector-btn:hover { border-color: var(--blue); color: var(--text); }
+    .sector-btn.active {
+      background: var(--blue); border-color: var(--blue); color: #fff;
+      box-shadow: 0 0 20px rgba(59,130,246,0.45);
+    }
+    .filter-count { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
+    /* Stock grid */
+    .stock-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem;
+    }
+    .stock-card {
+      padding: 1.25rem;
+      transition: opacity 0.35s ease, transform 0.35s ease, box-shadow 0.3s ease, border-color 0.3s;
+    }
+    .stock-card.filtered-out { opacity: 0; transform: scale(0.92); pointer-events: none; height: 0; padding: 0; margin: 0; overflow: hidden; border: none; }
+    .stock-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(59,130,246,0.15); }
+    .stock-card.filtered-out:hover { transform: scale(0.92); }
+    .stock-card.low-risk { border-color: rgba(16,185,129,0.35); }
+    .stock-card.high-risk { border-color: rgba(239,68,68,0.35); }
+    .stock-card.selected-dp { outline: 2px solid var(--emerald); }
+    .ticker {
+      display: inline-block; background: rgba(59,130,246,0.2); color: var(--blue);
+      font-weight: 700; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 6px; margin-bottom: 0.5rem;
+    }
+    .stock-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; }
+    .meta { font-size: 0.8rem; color: var(--muted); display: grid; gap: 0.25rem; }
+    .meta strong { color: var(--text); }
+    .risk-bar-wrap { margin-top: 0.75rem; }
+    .risk-bar-wrap span { font-size: 0.7rem; color: var(--muted); }
+    .risk-bar { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; margin-top: 0.25rem; overflow: hidden; }
+    .risk-bar div { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+    .sector-tag {
+      display: inline-block; margin-top: 0.75rem; font-size: 0.65rem;
+      text-transform: uppercase; letter-spacing: 0.06em; padding: 0.2rem 0.5rem;
+      border-radius: 4px; background: rgba(245,158,11,0.15); color: var(--amber);
+    }
+    /* Empty state */
+    .empty-state {
+      padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;
+      border-left: 4px solid var(--amber);
+      background: rgba(245,158,11,0.08);
+      color: #fcd34d; font-size: 0.95rem; line-height: 1.6;
+    }
+    .empty-state.hidden { display: none; }
+    /* Summary card */
+    .summary-card {
+      padding: 1.5rem 1.75rem; margin-top: 1.5rem;
+      border-left: 4px solid var(--blue);
+      display: flex; gap: 1rem; align-items: flex-start;
+    }
+    .summary-icon { font-size: 1.75rem; flex-shrink: 0; }
+    .summary-card p { font-size: 0.95rem; line-height: 1.75; color: var(--text); }
+    .summary-card strong { color: var(--emerald); }
+    /* Results */
+    .results-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @media (max-width: 768px) { .results-row { grid-template-columns: 1fr; } }
+    .result-col { padding: 1.5rem; position: relative; animation: fadeUp 0.6s ease forwards; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .winner-badge {
+      position: absolute; top: 1rem; right: 1rem;
+      background: linear-gradient(135deg, var(--emerald), #059669);
+      color: #fff; font-size: 0.65rem; font-weight: 700;
+      padding: 0.3rem 0.6rem; border-radius: 20px; text-transform: uppercase;
+      letter-spacing: 0.04em;
+      animation: pulse 2s ease infinite;
+    }
+    .winner-badge.greedy-win {
+      background: linear-gradient(135deg, var(--amber), #d97706);
+      animation: pulseAmber 2s ease infinite;
+    }
+    .winner-badge.optimal-badge {
+      background: linear-gradient(135deg, var(--blue), #2563eb);
+      animation: none;
+      text-transform: none;
+      font-size: 0.6rem;
+    }
+    @keyframes pulseAmber {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.5); }
+      50% { box-shadow: 0 0 0 8px rgba(245,158,11,0); }
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.5); }
+      50% { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
+    }
+    .result-col h3 { font-size: 1.1rem; margin-bottom: 1rem; color: var(--blue); }
+    .result-col.greedy h3 { color: var(--amber); }
+    .stat-grid { display: grid; gap: 0.75rem; margin-top: 1rem; }
+    .stat {
+      display: flex; justify-content: space-between; font-size: 0.9rem;
+      padding: 0.5rem 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .stat .num { font-weight: 700; color: var(--emerald); }
+    .pick-list { list-style: none; margin-top: 0.5rem; }
+    .pick-list li { padding: 0.35rem 0; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; }
+    .pick-list li::before { content: '✓'; color: var(--emerald); font-weight: 700; }
+    /* Charts */
+    .chart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
+    @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+    .chart-box { padding: 1.25rem; min-height: 320px; }
+    .chart-box canvas { max-height: 300px; }
+    .chart-full { grid-column: 1 / -1; }
+    /* Watch Algorithm */
+    .watch-panel { padding: 1.5rem; margin-bottom: 1rem; }
+    .media-controls {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem;
+    }
+    .media-btn {
+      background: rgba(59,130,246,0.2); border: 1px solid var(--blue);
+      color: var(--text); font-family: inherit; font-size: 0.9rem; font-weight: 600;
+      padding: 0.6rem 1.25rem; border-radius: 10px; cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .media-btn:hover { background: rgba(59,130,246,0.35); transform: scale(1.03); }
+    .media-btn.primary { background: var(--blue); color: #fff; }
+    .speed-control { display: flex; align-items: center; gap: 0.75rem; font-size: 0.8rem; color: var(--muted); }
+    .speed-control input { width: 120px; }
+    .anim-status { font-size: 0.9rem; color: var(--blue); font-weight: 500; flex: 1; min-width: 200px; }
+    .anim-progress-wrap {
+      height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; margin-top: 0.75rem;
+    }
+    .anim-progress-bar {
+      height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--emerald));
+      border-radius: 3px; transition: width 0.15s ease;
+    }
+    /* DP Table */
+    .dp-scroll { overflow: auto; max-height: 480px; padding: 1rem; border-radius: 12px; }
+    .dp-table-wrap table { border-collapse: collapse; font-size: 0.65rem; width: max-content; }
+    .dp-table-wrap th, .dp-table-wrap td {
+      border: 1px solid rgba(255,255,255,0.06); padding: 4px 6px;
+      text-align: center; min-width: 36px;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
+    }
+    .dp-table-wrap th {
+      background: rgba(59,130,246,0.15); color: var(--blue); font-weight: 600;
+      position: sticky; top: 0; z-index: 2;
+    }
+    .dp-table-wrap th.row-h { position: sticky; left: 0; z-index: 1; background: var(--bg-card); }
+    .dp-table-wrap td.empty { background: rgba(10,15,30,0.8) !important; color: transparent; }
+    .dp-table-wrap td.anim-current {
+      box-shadow: inset 0 0 16px rgba(59,130,246,0.9), 0 0 12px rgba(59,130,246,0.6);
+      outline: 2px solid var(--blue); z-index: 3; position: relative;
+    }
+    .dp-table-wrap td.anim-taken { animation: flashGreen 0.6s ease; }
+    @keyframes flashGreen {
+      0%, 100% { box-shadow: none; }
+      50% { box-shadow: inset 0 0 20px rgba(16,185,129,0.9); background: rgba(16,185,129,0.5) !important; }
+    }
+    .dp-table-wrap td.path {
+      outline: 2px solid var(--amber);
+      box-shadow: inset 0 0 12px rgba(245,158,11,0.4);
+    }
+    .dp-table-wrap td:hover { transform: scale(1.12); z-index: 5; position: relative; }
+    #dp-tooltip {
+      position: fixed; pointer-events: none;
+      background: rgba(10,15,30,0.95); border: 1px solid var(--blue);
+      padding: 0.5rem 0.75rem; border-radius: 8px; font-size: 0.75rem;
+      z-index: 200; display: none; max-width: 220px;
+    }
+    /* Explainer */
+    .explain-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1.5rem; align-items: center; }
+    @media (max-width: 768px) { .explain-row { grid-template-columns: 1fr; } .vs-arrow { display: none; } }
+    .explain-card { padding: 1.5rem; }
+    .badge {
+      display: inline-block; font-size: 0.7rem; padding: 0.25rem 0.5rem;
+      border-radius: 6px; background: rgba(59,130,246,0.2); color: var(--blue);
+      margin-bottom: 0.75rem; font-weight: 600;
+    }
+    .explain-card p { font-size: 0.9rem; color: var(--muted); line-height: 1.6; }
+    .vs-arrow { text-align: center; font-size: 2rem; color: var(--emerald); animation: bounce 1.5s ease infinite; }
+    @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    footer {
+      text-align: center; margin-top: 4rem; padding: 2rem;
+      color: var(--muted); font-size: 0.85rem; border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    /* Loading & toast */
+    .loading { text-align: center; padding: 4rem; color: var(--muted); }
+    .loading.error { color: #f87171; }
+    .hidden { display: none !important; }
+    #dashboard { position: relative; }
+    .dashboard-overlay {
+      position: absolute; inset: 0; z-index: 50;
+      background: rgba(10,15,30,0.75); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; border-radius: 16px;
+    }
+    .spinner {
+      width: 48px; height: 48px; border: 3px solid rgba(59,130,246,0.2);
+      border-top-color: var(--blue); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #toast {
+      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(120%);
+      background: rgba(239,68,68,0.95); color: #fff; padding: 0.85rem 1.5rem;
+      border-radius: 10px; font-size: 0.9rem; z-index: 300;
+      transition: transform 0.35s ease; max-width: 90vw; text-align: center;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div id="particles"></div>
+  <div id="dp-tooltip"></div>
+  <div class="wrap">
+    <header class="hero">
+      <h1>PortfolioDP</h1>
+      <p class="sub">0/1 Knapsack Investment Optimizer</p>
+      <div class="controls glass">
+        <div class="control-group">
+          <label>Budget <span class="val" id="budgetVal">$500</span></label>
+          <input type="range" id="budgetSlider" min="100" max="1000" step="50" value="500" />
+        </div>
+        <div class="control-group">
+          <label>Risk Cap <span class="val" id="riskVal">25</span></label>
+          <input type="range" id="riskSlider" min="5" max="50" step="1" value="25" />
+        </div>
+      </div>
+    </header>
+
+    <div id="loading" class="loading glass">Loading optimization data…</div>
+    <div id="dashboard" class="hidden">
+      <div id="dashboardOverlay" class="dashboard-overlay hidden">
+        <div class="spinner"></div>
+      </div>
+
+      <div id="emptyState" class="empty-state glass hidden"></div>
+
+      <section>
+        <h2>Stock Universe</h2>
+        <div class="sector-filter glass">
+          <span>Filter:</span>
+          <button class="sector-btn active" data-sector="All">All</button>
+          <button class="sector-btn" data-sector="Tech">Tech</button>
+          <button class="sector-btn" data-sector="Healthcare">Healthcare</button>
+          <button class="sector-btn" data-sector="Finance">Finance</button>
+          <button class="sector-btn" data-sector="Energy">Energy</button>
+          <span class="filter-count" id="filterCount">Showing 10 of 10 stocks</span>
+        </div>
+        <div class="stock-grid" id="stockGrid"></div>
+      </section>
+
+      <section id="resultsSection">
+        <h2>Optimization Results</h2>
+        <div class="results-row">
+          <div class="result-col glass" id="dpCol">
+            <span class="winner-badge hidden" id="dpWinnerBadge">Winner</span>
+            <h3>Dynamic Programming (0/1)</h3>
+            <ul class="pick-list" id="dpPicks"></ul>
+            <div class="stat-grid">
+              <div class="stat"><span>Total Invested</span><span class="num" id="dpCost">$0</span></div>
+              <div class="stat"><span>Portfolio Return</span><span class="num" id="dpReturn">0%</span></div>
+              <div class="stat"><span>Total Risk</span><span class="num" id="dpRisk">0</span></div>
+            </div>
+          </div>
+          <div class="result-col glass greedy" id="greedyCol">
+            <span class="winner-badge greedy-win hidden" id="greedyWinnerBadge">Winner</span>
+            <h3>Greedy (Fractional)</h3>
+            <ul class="pick-list" id="greedyPicks"></ul>
+            <div class="stat-grid">
+              <div class="stat"><span>Total Invested</span><span class="num" id="greedyCost">$0</span></div>
+              <div class="stat"><span>Portfolio Return</span><span class="num" id="greedyReturn">0%</span></div>
+              <div class="stat"><span>Total Risk</span><span class="num" id="greedyRisk">0</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="summary-card glass" id="summaryCard">
+          <span class="summary-icon">🧠</span>
+          <p id="summaryText"></p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Visual Analytics</h2>
+        <div class="chart-grid">
+          <div class="chart-box glass"><canvas id="pieChart"></canvas></div>
+          <div class="chart-box glass"><canvas id="scatterChart"></canvas></div>
+          <div class="chart-box glass chart-full"><canvas id="heatmapCanvas"></canvas></div>
+          <div class="chart-box glass"><canvas id="barChart"></canvas></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Watch Algorithm</h2>
+        <div class="watch-panel glass">
+          <div class="media-controls">
+            <button class="media-btn primary" id="animPlay">▶ Play</button>
+            <button class="media-btn" id="animPause">⏸ Pause</button>
+            <button class="media-btn" id="animReset">↺ Reset</button>
+            <div class="speed-control">
+              <span>Slow</span>
+              <input type="range" id="animSpeed" min="1" max="3" step="1" value="2" />
+              <span>Fast</span>
+            </div>
+            <div class="anim-status" id="animStatus">Press Play to animate the DP table row by row</div>
+          </div>
+          <div class="anim-progress-wrap">
+            <div class="anim-progress-bar" id="animProgress"></div>
+          </div>
+        </div>
+        <h2 style="margin-top:1.5rem">Dynamic Programming Table</h2>
+        <div class="glass dp-scroll">
+          <div class="dp-table-wrap" id="dpTableWrap"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Algorithm Comparison</h2>
+        <div class="explain-row">
+          <div class="explain-card glass">
+            <span class="badge">O(n · B · R)</span>
+            <h3 style="color:var(--emerald)">Dynamic Programming</h3>
+            <p>Explores every feasible 0/1 combination via a 3D table (stocks × budget × risk). Guarantees the maximum weighted return under both constraints.</p>
+          </div>
+          <div class="vs-arrow">→</div>
+          <div class="explain-card glass">
+            <span class="badge">O(n log n)</span>
+            <h3 style="color:var(--amber)">Greedy Fractional</h3>
+            <p>Sorts by return-per-dollar and fills the knapsack greedily, allowing partial shares. Fast but suboptimal for 0/1 constraints.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <footer>Built with C + Flask + HTML/CSS/JS | DAA Lab Project</footer>
+  </div>
+
+  <script>
+    Chart.register(ChartDataLabels);
+
+    const API = 'http://localhost:8000';
+    const charts = {};
+    let appData = null;
+    let sectorFilter = 'All';
+    let debounceTimer = null;
+    let slidersBound = false;
+    let dpAnim = null;
+
+    const SPEED_MS = { 1: 80, 2: 40, 3: 15 };
+
+    function initParticles() {
+      const c = document.getElementById('particles');
+      for (let i = 0; i < 40; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const size = 2 + Math.random() * 4;
+        p.style.width = p.style.height = size + 'px';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.top = Math.random() * 100 + '%';
+        p.style.animationDelay = Math.random() * 12 + 's';
+        p.style.animationDuration = 8 + Math.random() * 10 + 's';
+        c.appendChild(p);
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 4000);
+    }
+
+    function showDashboardLoading(on) {
+      document.getElementById('dashboardOverlay').classList.toggle('hidden', !on);
+    }
+
+    function animateCounter(el, end, prefix = '', suffix = '', decimals = 0) {
+      const duration = 1200;
+      const t0 = performance.now();
+      function frame(t) {
+        const p = Math.min((t - t0) / duration, 1);
+        const v = end * (1 - Math.pow(1 - p, 3));
+        el.textContent = prefix + (decimals ? v.toFixed(decimals) : Math.round(v)) + suffix;
+        if (p < 1) requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function riskColor(score) {
+      if (score <= 3) return '#10b981';
+      if (score <= 6) return '#f59e0b';
+      return '#ef4444';
+    }
+
+    function heatColor(val, max) {
+      const t = max > 0 ? val / max : 0;
+      return `rgb(${Math.round(10 + t * 20)},${Math.round(40 + t * 185)},${Math.round(30 + t * 100)})`;
+    }
+
+    function computeOptimalPath(data) {
+      const table = data.dp_table.data;
+      const rows = data.dp_table.rows;
+      const path = new Set();
+      let i = rows - 1;
+      let w = data.budget;
+      while (i > 0 && w >= 0) {
+        if (table[i][w] > table[i - 1][w] + 0.001) {
+          path.add(`${i},${w}`);
+          const stock = data.all_stocks[i - 1];
+          if (stock) w -= stock.cost;
+          i--;
+        } else i--;
+      }
+      return path;
+    }
+
+    function getDisplayCols(budget, pathSet) {
+      const step = Math.max(1, Math.floor((budget + 1) / 40));
+      const set = new Set();
+      for (let w = 0; w <= budget; w += step) set.add(w);
+      set.add(budget);
+      if (pathSet) pathSet.forEach(key => set.add(parseInt(key.split(',')[1], 10)));
+      return [...set].sort((a, b) => a - b);
+    }
+
+    function renderEmptyState(data) {
+      const el = document.getElementById('emptyState');
+      const picks = data.dp_result.selected_stocks;
+      if (picks && picks.length > 0) {
+        el.classList.add('hidden');
+        return;
+      }
+      const stocks = data.all_stocks;
+      const cheapest = stocks.reduce((a, b) => a.cost < b.cost ? a : b);
+      const lowestRisk = stocks.reduce((a, b) => a.risk_score < b.risk_score ? a : b);
+      let msg = '';
+      if (data.budget < cheapest.cost) {
+        msg = `Budget too low — minimum $${cheapest.cost} needed for ${cheapest.ticker}. Try increasing your budget.`;
+      } else if (data.risk_cap < lowestRisk.risk_score) {
+        msg = `Risk cap too strict — lowest risk stock is ${lowestRisk.ticker} with risk score ${lowestRisk.risk_score}. Try increasing your risk cap.`;
+      } else {
+        msg = 'No feasible portfolio found under the current budget and risk constraints. Try relaxing one or both limits.';
+      }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function renderWinnerBadges(data) {
+      const dpBadge = document.getElementById('dpWinnerBadge');
+      const grBadge = document.getElementById('greedyWinnerBadge');
+      const diff = data.comparison.difference;
+
+      dpBadge.className = 'winner-badge hidden';
+      grBadge.className = 'winner-badge greedy-win hidden';
+
+      if (diff > 0.01) {
+        dpBadge.textContent = 'Winner · Higher Return';
+        dpBadge.classList.remove('hidden');
+      } else if (diff < -0.01) {
+        grBadge.textContent = 'Winner · Higher Return';
+        grBadge.classList.remove('hidden');
+        dpBadge.textContent = '0/1 Optimal';
+        dpBadge.classList.add('optimal-badge');
+        dpBadge.classList.remove('hidden');
+      } else {
+        dpBadge.textContent = 'Tie';
+        grBadge.textContent = 'Tie';
+        dpBadge.classList.remove('hidden');
+        grBadge.classList.remove('hidden');
+      }
+    }
+
+    function renderSummary(data) {
+      const dp = data.dp_result;
+      const gr = data.greedy_result;
+      const diff = data.comparison.difference;
+      const absDiff = Math.abs(diff).toFixed(2);
+      const unspent = data.budget - dp.total_cost;
+      const picks = dp.selected_stocks.length ? dp.selected_stocks.join(' and ') : 'nothing';
+      const dpRet = dp.total_return.toFixed(2);
+      const grRet = gr.total_return.toFixed(2);
+
+      const partial = gr.selected_stocks.find(p => typeof p === 'object' && p.fraction < 0.999);
+      let partialNote = '';
+      if (partial) {
+        const pct = (partial.fraction * 100).toFixed(0);
+        partialNote = ` (${pct}% of ${partial.ticker})`;
+      }
+
+      let html = '';
+
+      if (diff > 0.01) {
+        html =
+          `With a <strong>$${data.budget}</strong> budget and risk cap of <strong>${data.risk_cap}</strong>, ` +
+          `DP selected <strong>${picks}</strong> for a <strong>${dpRet}%</strong> return on <strong>$${dp.total_cost}</strong> invested` +
+          (unspent > 0 ? `, leaving <strong>$${unspent}</strong> unspent` : '') +
+          `. Greedy reached <strong>${grRet}%</strong> on <strong>$${gr.total_cost}</strong> invested — ` +
+          `<strong>${absDiff}%</strong> lower than DP`;
+        if (partial) {
+          html += `, partly because a partial ${partial.ticker}${partialNote} position cannot match the optimal whole-stock mix`;
+        } else {
+          html += ` because it misses better discrete combinations`;
+        }
+        html += '.';
+      } else if (diff < -0.01) {
+        html =
+          `With a <strong>$${data.budget}</strong> budget and risk cap of <strong>${data.risk_cap}</strong>, ` +
+          `Greedy shows a higher return of <strong>${grRet}%</strong> but only on <strong>$${gr.total_cost}</strong> invested` +
+          (partial ? ` via a partial ${partial.ticker}${partialNote} slice` : '') +
+          `. DP selected whole stocks <strong>${picks}</strong> for <strong>${dpRet}%</strong> on <strong>$${dp.total_cost}</strong> invested` +
+          (unspent > 0 ? `, leaving <strong>$${unspent}</strong> unused` : '') +
+          ` — the best possible <strong>0/1</strong> portfolio under both constraints. ` +
+          `Greedy’s return is <strong>${absDiff}%</strong> higher on a percentage basis, but it solves fractional knapsack on a small capital slice, not an optimal full discrete portfolio.`;
+      } else {
+        html =
+          `With a <strong>$${data.budget}</strong> budget and risk cap of <strong>${data.risk_cap}</strong>, ` +
+          `both strategies reached approximately <strong>${dpRet}%</strong> return. ` +
+          `DP invested <strong>$${dp.total_cost}</strong>; Greedy invested <strong>$${gr.total_cost}</strong>.`;
+      }
+
+      document.getElementById('summaryText').innerHTML = html;
+    }
+
+    function renderStockGrid(data) {
+      const grid = document.getElementById('stockGrid');
+      grid.innerHTML = '';
+      const dpSet = new Set(data.dp_result.selected_stocks);
+      data.all_stocks.forEach(s => {
+        const card = document.createElement('div');
+        const riskClass = s.risk_score <= 4 ? 'low-risk' : (s.risk_score >= 7 ? 'high-risk' : '');
+        card.className = `stock-card glass ${riskClass} ${dpSet.has(s.ticker) ? 'selected-dp' : ''}`;
+        card.dataset.sector = s.sector;
+        const pct = (s.risk_score / 10) * 100;
+        card.innerHTML = `
+          <span class="ticker">${s.ticker}</span>
+          <h3>${s.name}</h3>
+          <div class="meta">
+            <span>Cost: <strong>$${s.cost}</strong></span>
+            <span>Expected Return: <strong>${s.expected_return}%</strong></span>
+          </div>
+          <div class="risk-bar-wrap">
+            <span>Risk ${s.risk_score}/10</span>
+            <div class="risk-bar"><div style="width:${pct}%;background:${riskColor(s.risk_score)}"></div></div>
+          </div>
+          <span class="sector-tag">${s.sector}</span>`;
+        grid.appendChild(card);
+      });
+      applySectorFilter();
+    }
+
+    function applySectorFilter() {
+      const cards = document.querySelectorAll('.stock-card');
+      let visible = 0;
+      cards.forEach(card => {
+        const match = sectorFilter === 'All' || card.dataset.sector === sectorFilter;
+        card.classList.toggle('filtered-out', !match);
+        if (match) visible++;
+      });
+      document.getElementById('filterCount').textContent =
+        `Showing ${visible} of ${cards.length} stocks`;
+    }
+
+    function setupSectorFilter() {
+      document.querySelectorAll('.sector-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.sector-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          sectorFilter = btn.dataset.sector;
+          applySectorFilter();
+        };
+      });
+    }
+
+    function renderResults(data) {
+      const dpPicks = document.getElementById('dpPicks');
+      dpPicks.innerHTML = data.dp_result.selected_stocks.map(t => `<li>${t}</li>`).join('') || '<li>None</li>';
+      const greedyPicks = document.getElementById('greedyPicks');
+      greedyPicks.innerHTML = data.greedy_result.selected_stocks.map(p => {
+        const t = typeof p === 'string' ? p : p.ticker;
+        const f = typeof p === 'object' && p.fraction < 1 ? ` (${(p.fraction * 100).toFixed(0)}%)` : '';
+        return `<li>${t}${f}</li>`;
+      }).join('') || '<li>None</li>';
+
+      animateCounter(document.getElementById('dpCost'), data.dp_result.total_cost, '$');
+      animateCounter(document.getElementById('dpReturn'), data.dp_result.total_return, '', '%', 2);
+      animateCounter(document.getElementById('dpRisk'), data.dp_result.total_risk);
+      animateCounter(document.getElementById('greedyCost'), data.greedy_result.total_cost, '$');
+      animateCounter(document.getElementById('greedyReturn'), data.greedy_result.total_return, '', '%', 2);
+      animateCounter(document.getElementById('greedyRisk'), data.greedy_result.total_risk);
+    }
+
+    function renderCharts(data) {
+      const dpTickers = new Set(data.dp_result.selected_stocks);
+      const selected = data.all_stocks.filter(s => dpTickers.has(s.ticker));
+
+      if (charts.pie) charts.pie.destroy();
+      charts.pie = new Chart(document.getElementById('pieChart'), {
+        type: 'pie',
+        data: {
+          labels: selected.map(s => s.ticker),
+          datasets: [{
+            data: selected.length ? selected.map(s => s.cost) : [1],
+            backgroundColor: ['#3b82f6','#10b981','#f59e0b','#8b5cf6','#ec4899','#06b6d4'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          plugins: {
+            title: { display: true, text: 'DP Portfolio Allocation by Cost', color: '#e5e7eb' },
+            legend: { labels: { color: '#9ca3af' } },
+            datalabels: { display: false }
+          }
+        }
+      });
+
+      if (charts.scatter) charts.scatter.destroy();
+      const scatterPoints = data.all_stocks.map(s => ({
+        x: s.risk_score,
+        y: s.expected_return,
+        ticker: s.ticker,
+        selected: dpTickers.has(s.ticker)
+      }));
+      charts.scatter = new Chart(document.getElementById('scatterChart'), {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: 'Stocks',
+            data: scatterPoints,
+            backgroundColor: scatterPoints.map(p => p.selected ? 'rgba(16,185,129,0.9)' : 'rgba(156,163,175,0.5)'),
+            borderColor: scatterPoints.map(p => p.selected ? '#34d399' : 'transparent'),
+            borderWidth: scatterPoints.map(p => p.selected ? 3 : 0),
+            pointRadius: scatterPoints.map(p => p.selected ? 14 : 8),
+          }]
+        },
+        options: {
+          plugins: {
+            title: { display: true, text: 'Return vs Risk', color: '#e5e7eb' },
+            legend: { display: false },
+            datalabels: {
+              align: 'top',
+              anchor: 'center',
+              offset: 6,
+              formatter: (v, ctx) => ctx.dataset.data[ctx.dataIndex].ticker,
+              color: (ctx) => ctx.dataset.data[ctx.dataIndex].selected ? '#34d399' : '#6b7280',
+              font: (ctx) => ({
+                weight: ctx.dataset.data[ctx.dataIndex].selected ? '700' : '500',
+                size: ctx.dataset.data[ctx.dataIndex].selected ? 12 : 10
+              })
+            }
+          },
+          scales: {
+            x: { title: { display: true, text: 'Risk Score', color: '#9ca3af' }, ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+            y: { title: { display: true, text: 'Expected Return %', color: '#9ca3af' }, ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.06)' } }
+          }
+        }
+      });
+
+      if (charts.bar) charts.bar.destroy();
+      charts.bar = new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+          labels: ['Dynamic Programming', 'Greedy Fractional'],
+          datasets: [{
+            label: 'Portfolio Return %',
+            data: [data.comparison.dp_return, data.comparison.greedy_return],
+            backgroundColor: ['#10b981', '#f59e0b'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          plugins: {
+            title: { display: true, text: 'DP vs Greedy Return', color: '#e5e7eb' },
+            legend: { display: false },
+            datalabels: { display: false }
+          },
+          scales: {
+            y: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+            x: { ticks: { color: '#9ca3af' }, grid: { display: false } }
+          }
+        }
+      });
+
+      renderHeatmapChart(data);
+    }
+
+    function renderHeatmapChart(data) {
+      const canvas = document.getElementById('heatmapCanvas');
+      const ctx = canvas.getContext('2d');
+      const table = data.dp_table.data;
+      const rows = Math.min(table.length, 12);
+      const budget = data.budget;
+      const colCount = 60;
+      const colStep = Math.max(1, Math.floor((budget + 1) / colCount));
+      const cellW = 14, cellH = 18;
+      canvas.width = colCount * cellW + 80;
+      canvas.height = rows * cellH + 50;
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      let maxV = 0;
+      for (let i = 0; i < rows; i++)
+        for (let ci = 0; ci < colCount; ci++) {
+          const w = Math.min(ci * colStep, budget);
+          if (table[i][w] > maxV) maxV = table[i][w];
+        }
+      for (let i = 0; i < rows; i++)
+        for (let ci = 0; ci < colCount; ci++) {
+          const w = Math.min(ci * colStep, budget);
+          ctx.fillStyle = heatColor(table[i][w], maxV);
+          ctx.fillRect(70 + ci * cellW, 30 + i * cellH, cellW - 1, cellH - 1);
+        }
+      ctx.fillStyle = '#e5e7eb';
+      ctx.font = '12px Inter, sans-serif';
+      ctx.fillText(`DP Table Heatmap ($0 – $${budget})`, 10, 20);
+    }
+
+    function buildDpTableDOM(data) {
+      const table = data.dp_table.data;
+      const rows = table.length;
+      const budget = data.budget;
+      const path = computeOptimalPath(data);
+      const displayCols = getDisplayCols(budget, path);
+      let maxV = 0;
+      for (let i = 0; i < rows; i++)
+        for (let w = 0; w <= budget; w++)
+          if (table[i][w] > maxV) maxV = table[i][w];
+
+      const wrap = document.getElementById('dpTableWrap');
+      let html = '<table><thead><tr><th class="row-h">Stock / $</th>';
+      displayCols.forEach(w => { html += `<th>$${w}</th>`; });
+      html += '</tr></thead><tbody>';
+
+      const cellMap = {};
+      for (let i = 0; i < rows; i++) {
+        const label = i === 0 ? '∅' : (data.all_stocks[i - 1]?.ticker || `i${i}`);
+        html += `<tr data-row="${i}"><th class="row-h">${label}</th>`;
+        displayCols.forEach(w => {
+          const v = table[i][w];
+          const id = `cell-${i}-${w}`;
+          cellMap[`${i},${w}`] = id;
+          html += `<td id="${id}" class="empty" data-i="${i}" data-w="${w}" data-v="${v.toFixed(1)}" data-stock="${label}" data-maxv="${maxV}"></td>`;
+        });
+        html += '</tr>';
+      }
+      html += '</tbody></table>';
+      wrap.innerHTML = html;
+
+      wrap.querySelectorAll('td').forEach(td => {
+        td.addEventListener('mouseenter', () => {
+          if (td.classList.contains('empty')) return;
+          const tip = document.getElementById('dp-tooltip');
+          tip.style.display = 'block';
+          tip.innerHTML = `<strong>dp[${td.dataset.i}][${td.dataset.w}]</strong> = ${td.dataset.v}<br>Stock row: ${td.dataset.stock}`;
+        });
+        td.addEventListener('mousemove', e => {
+          const tip = document.getElementById('dp-tooltip');
+          tip.style.left = e.clientX + 12 + 'px';
+          tip.style.top = e.clientY + 12 + 'px';
+        });
+        td.addEventListener('mouseleave', () => { document.getElementById('dp-tooltip').style.display = 'none'; });
+      });
+
+      return { displayCols, cellMap, maxV, table, rows, path };
+    }
+
+    function revealCell(td, maxV) {
+      const v = parseFloat(td.dataset.v);
+      td.classList.remove('empty');
+      td.style.background = heatColor(v, maxV);
+      td.textContent = v >= 100 ? Math.round(v) : v.toFixed(0);
+    }
+
+    class DpAnimator {
+      constructor() {
+        this.playBtn = document.getElementById('animPlay');
+        this.pauseBtn = document.getElementById('animPause');
+        this.resetBtn = document.getElementById('animReset');
+        this.speedSlider = document.getElementById('animSpeed');
+        this.statusEl = document.getElementById('animStatus');
+        this.progressEl = document.getElementById('animProgress');
+        this.playBtn.onclick = () => this.play();
+        this.pauseBtn.onclick = () => this.pause();
+        this.resetBtn.onclick = () => this.reset();
+      }
+
+      init(meta) {
+        this.pause();
+        this.meta = meta;
+        this.rowIdx = 0;
+        this.colIdx = 0;
+        this.totalSteps = meta.rows * meta.displayCols.length;
+        this.doneSteps = 0;
+        this.complete = false;
+        this.progressEl.style.width = '0%';
+        document.querySelectorAll('#dpTableWrap td').forEach(td => {
+          td.classList.remove('anim-current', 'anim-taken', 'path');
+          if (!td.classList.contains('empty')) {
+            td.classList.add('empty');
+            td.textContent = '';
+            td.style.background = '';
+          }
+        });
+        this.statusEl.textContent = 'Press Play to animate the DP table row by row';
+      }
+
+      delay() {
+        return SPEED_MS[this.speedSlider.value] || 40;
+      }
+
+      stockLabel(i) {
+        if (i === 0) return 'empty set';
+        const s = appData.all_stocks[i - 1];
+        return s ? `${s.ticker} ($${s.cost}, risk ${s.risk_score})` : `stock ${i}`;
+      }
+
+      async play() {
+        if (!this.meta) return;
+        if (this.complete) { this.reset(); return; }
+        this.playing = true;
+        const { displayCols, table, rows, maxV, path } = this.meta;
+
+        while (this.playing && this.rowIdx < rows) {
+          const i = this.rowIdx;
+          this.statusEl.textContent = `Processing stock ${i}/${rows - 1}: ${this.stockLabel(i)}`;
+
+          while (this.playing && this.colIdx < displayCols.length) {
+            const w = displayCols[this.colIdx];
+            const td = document.getElementById(`cell-${i}-${w}`);
+            if (td) {
+              document.querySelectorAll('.anim-current').forEach(el => el.classList.remove('anim-current'));
+              td.classList.add('anim-current');
+              revealCell(td, maxV);
+
+              if (i > 0 && table[i][w] > table[i - 1][w] + 0.001) {
+                td.classList.add('anim-taken');
+                setTimeout(() => td.classList.remove('anim-taken'), 600);
+              }
+            }
+            this.doneSteps++;
+            this.progressEl.style.width = (this.doneSteps / this.totalSteps * 100) + '%';
+            this.colIdx++;
+            await new Promise(r => setTimeout(r, this.delay()));
+          }
+          this.colIdx = 0;
+          this.rowIdx++;
+        }
+
+        if (this.playing) {
+          this.complete = true;
+          this.playing = false;
+          path.forEach(key => {
+            const [ri, wi] = key.split(',').map(Number);
+            const td = document.getElementById(`cell-${ri}-${wi}`);
+            if (td) td.classList.add('path');
+          });
+          document.querySelectorAll('.anim-current').forEach(el => el.classList.remove('anim-current'));
+          this.statusEl.textContent = 'Animation complete — optimal path highlighted in amber';
+          this.progressEl.style.width = '100%';
+        }
+      }
+
+      pause() { this.playing = false; }
+
+      reset() {
+        this.pause();
+        if (this.meta) this.init(this.meta);
+      }
+    }
+
+    function renderDpTable(data) {
+      const meta = buildDpTableDOM(data);
+      if (!dpAnim) dpAnim = new DpAnimator();
+      dpAnim.init(meta);
+    }
+
+    function bindSliders() {
+      if (slidersBound) return;
+      slidersBound = true;
+      const bSl = document.getElementById('budgetSlider');
+      const rSl = document.getElementById('riskSlider');
+      const onInput = () => {
+        document.getElementById('budgetVal').textContent = '$' + bSl.value;
+        document.getElementById('riskVal').textContent = rSl.value;
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(runOptimize, 800);
+      };
+      bSl.addEventListener('input', onInput);
+      rSl.addEventListener('input', onInput);
+    }
+
+    function syncSliders(data) {
+      document.getElementById('budgetSlider').value = data.budget;
+      document.getElementById('riskSlider').value = data.risk_cap;
+      document.getElementById('budgetVal').textContent = '$' + data.budget;
+      document.getElementById('riskVal').textContent = data.risk_cap;
+    }
+
+    async function runOptimize() {
+      const budget = document.getElementById('budgetSlider').value;
+      const risk = document.getElementById('riskSlider').value;
+      showDashboardLoading(true);
+      try {
+        const res = await fetch(`${API}/optimize?budget=${budget}&risk=${risk}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Optimization failed');
+        renderDashboard(data, false);
+      } catch (err) {
+        showToast(err.message || 'Flask server unavailable — run: python3 app.py');
+      } finally {
+        showDashboardLoading(false);
+      }
+    }
+
+    function renderDashboard(data, firstLoad = false) {
+      appData = data;
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      syncSliders(data);
+      bindSliders();
+      if (firstLoad) setupSectorFilter();
+      renderEmptyState(data);
+      renderWinnerBadges(data);
+      renderStockGrid(data);
+      renderResults(data);
+      renderSummary(data);
+      renderCharts(data);
+      renderDpTable(data);
+    }
+
+    initParticles();
+
+    fetch(`${API}/optimize?budget=500&risk=25`, { cache: 'no-store' })
+      .then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => {
+        if (!ok) throw new Error(d.error || 'Failed to load');
+        renderDashboard(d, true);
+      })
+      .catch(err => {
+        document.getElementById('loading').textContent =
+          err.message + ' — Start Flask: python3 app.py';
+        document.getElementById('loading').classList.add('error');
+      });
+  </script>
+</body>
+</html>
