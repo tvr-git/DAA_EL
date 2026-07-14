@@ -1,0 +1,17 @@
+{
+  "last_updated": "14 Jul 2026, 03:14 PM",
+  "live_tickers": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "JNJ",
+    "UNH",
+    "JPM",
+    "GS",
+    "XOM",
+    "CVX",
+    "TSLA"
+  ],
+  "fallback_tickers": [],
+  "is_live": true
+}

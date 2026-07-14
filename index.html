@@ -290,6 +290,51 @@
       transition: transform 0.35s ease; max-width: 90vw; text-align: center;
     }
     #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ── Live data badge & refresh button ── */
+    .live-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+      justify-content: center; margin-top: 1.25rem;
+      padding: 0.75rem 1.25rem; border-radius: 12px;
+      background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.18);
+    }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--emerald); flex-shrink: 0;
+      animation: livePulse 1.8s ease infinite;
+    }
+    .live-dot.stale { background: var(--amber); animation: none; }
+    @keyframes livePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); }
+      50%       { box-shadow: 0 0 0 6px rgba(16,185,129,0); }
+    }
+    .live-label {
+      font-size: 0.82rem; font-weight: 600; color: var(--emerald); letter-spacing: 0.04em;
+    }
+    .live-label.stale { color: var(--amber); }
+    .live-timestamp { font-size: 0.78rem; color: var(--muted); }
+    .refresh-btn {
+      display: flex; align-items: center; gap: 0.4rem;
+      background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4);
+      color: var(--emerald); font-family: inherit; font-size: 0.82rem; font-weight: 600;
+      padding: 0.4rem 1rem; border-radius: 20px; cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+      margin-left: auto;
+    }
+    .refresh-btn:hover { background: rgba(16,185,129,0.28); transform: scale(1.03); }
+    .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .refresh-btn .spin { display: inline-block; animation: spin 0.8s linear infinite; }
+    .stock-card .live-price-badge {
+      display: inline-block; font-size: 0.62rem; font-weight: 700;
+      background: rgba(16,185,129,0.15); color: var(--emerald);
+      border: 1px solid rgba(16,185,129,0.3); border-radius: 4px;
+      padding: 0.1rem 0.35rem; margin-left: 0.35rem; vertical-align: middle;
+      letter-spacing: 0.04em;
+    }
+    .stock-card .live-price-badge.fallback {
+      background: rgba(245,158,11,0.12); color: var(--amber);
+      border-color: rgba(245,158,11,0.3);
+    }
   </style>
 </head>
 <body>
@@ -299,6 +344,17 @@
     <header class="hero">
       <h1>PortfolioDP</h1>
       <p class="sub">0/1 Knapsack Investment Optimizer</p>
+
+      <!-- Live data bar -->
+      <div class="live-bar" id="liveBar">
+        <div class="live-dot stale" id="liveDot"></div>
+        <span class="live-label stale" id="liveLabel">STATIC DATA</span>
+        <span class="live-timestamp" id="liveTimestamp">Using built-in fallback values</span>
+        <button class="refresh-btn" id="refreshBtn" onclick="refreshLiveData()">
+          ↻ Refresh Live Data
+        </button>
+      </div>
+
       <div class="controls glass">
         <div class="control-group">
           <label>Budget <span class="val" id="budgetVal">$500</span></label>
@@ -417,6 +473,7 @@
     <footer>Built with C + Flask + HTML/CSS/JS | DAA Lab Project</footer>
   </div>
 
+  <div id="toast"></div>
   <script>
     Chart.register(ChartDataLabels);
 
@@ -429,6 +486,53 @@
     let dpAnim = null;
 
     const SPEED_MS = { 1: 80, 2: 40, 3: 15 };
+    let liveMeta = null;   // populated after first fetch or refresh
+
+    // ── Live data badge helpers ────────────────────────────────────────────────
+    function updateLiveBar(meta) {
+      if (!meta) return;
+      liveMeta = meta;
+      const dot   = document.getElementById('liveDot');
+      const label = document.getElementById('liveLabel');
+      const ts    = document.getElementById('liveTimestamp');
+      if (meta.is_live) {
+        dot.className   = 'live-dot';
+        label.className = 'live-label';
+        label.textContent = '● LIVE';
+        ts.textContent  = `Last updated: ${meta.last_updated}`;
+        if (meta.fallback_tickers && meta.fallback_tickers.length > 0) {
+          ts.textContent += ` (fallback: ${meta.fallback_tickers.join(', ')})`;
+        }
+      } else {
+        dot.className   = 'live-dot stale';
+        label.className = 'live-label stale';
+        label.textContent = 'STATIC DATA';
+        ts.textContent  = 'Using built-in fallback values — click Refresh for live prices';
+      }
+    }
+
+    async function refreshLiveData() {
+      const btn = document.getElementById('refreshBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin">↻</span> Fetching…';
+      showDashboardLoading(true);
+      try {
+        const budget = document.getElementById('budgetSlider').value;
+        const risk   = document.getElementById('riskSlider').value;
+        const res  = await fetch(`${API}/refresh?budget=${budget}&risk=${risk}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Refresh failed');
+        if (data.live_meta) updateLiveBar(data.live_meta);
+        renderDashboard(data, false);
+        showToast('✓ Live data loaded from Yahoo Finance', 'success');
+      } catch (err) {
+        showToast('Live fetch failed: ' + (err.message || 'unknown error'));
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '↻ Refresh Live Data';
+        showDashboardLoading(false);
+      }
+    }
 
     function initParticles() {
       const c = document.getElementById('particles');
@@ -445,9 +549,12 @@
       }
     }
 
-    function showToast(msg) {
+    function showToast(msg, type = 'error') {
       const t = document.getElementById('toast');
       t.textContent = msg;
+      t.style.background = type === 'success'
+        ? 'rgba(16,185,129,0.95)'
+        : 'rgba(239,68,68,0.95)';
       t.classList.add('show');
       setTimeout(() => t.classList.remove('show'), 4000);
     }
@@ -613,8 +720,19 @@
         card.className = `stock-card glass ${riskClass} ${dpSet.has(s.ticker) ? 'selected-dp' : ''}`;
         card.dataset.sector = s.sector;
         const pct = (s.risk_score / 10) * 100;
+        // Determine if this ticker had live data
+        const isLiveTicker = liveMeta && liveMeta.is_live &&
+          liveMeta.live_tickers && liveMeta.live_tickers.includes(s.ticker);
+        const isFallbackTicker = liveMeta && liveMeta.is_live &&
+          liveMeta.fallback_tickers && liveMeta.fallback_tickers.includes(s.ticker);
+        const liveBadge = isLiveTicker
+          ? `<span class="live-price-badge">LIVE</span>`
+          : isFallbackTicker
+          ? `<span class="live-price-badge fallback">FALLBACK</span>`
+          : '';
+
         card.innerHTML = `
-          <span class="ticker">${s.ticker}</span>
+          <span class="ticker">${s.ticker}</span>${liveBadge}
           <h3>${s.name}</h3>
           <div class="meta">
             <span>Cost: <strong>$${s.cost}</strong></span>
@@ -994,6 +1112,8 @@
 
     function renderDashboard(data, firstLoad = false) {
       appData = data;
+      // Update live bar if metadata is embedded in the response
+      if (data.live_meta) updateLiveBar(data.live_meta);
       document.getElementById('loading').classList.add('hidden');
       document.getElementById('dashboard').classList.remove('hidden');
       syncSliders(data);
@@ -1009,6 +1129,12 @@
     }
 
     initParticles();
+
+    // Check if live_meta.json already exists from a previous refresh
+    fetch(`${API}/live_meta`, { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(meta => { if (meta) updateLiveBar(meta); })
+      .catch(() => {});
 
     fetch(`${API}/optimize?budget=500&risk=25`, { cache: 'no-store' })
       .then(r => r.json().then(d => ({ ok: r.ok, d })))
